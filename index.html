@@ -1,0 +1,246 @@
+
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FitBot - Demo Chatbot de Ventas (FitStyle)</title>
+  <style>
+    body { font-family: Arial, Helvetica, sans-serif; background:#f5f7fb; margin:0; display:flex; height:100vh; }
+    .app { margin:auto; width:960px; max-width:98%; height:90vh; box-shadow:0 10px 30px rgba(0,0,0,0.08); display:flex; border-radius:10px; overflow:hidden; background:white;}
+    .sidebar { width:320px; border-right:1px solid #eee; padding:18px; box-sizing:border-box; background:#fff;}
+    .brand { font-weight:700; font-size:20px; margin-bottom:8px; color:#0b6;}
+    .catalog { margin-top:12px; max-height:64vh; overflow:auto; }
+    .product { padding:10px; border:1px solid #f0f0f0; margin-bottom:10px; border-radius:8px; display:flex; gap:10px; align-items:center; }
+    .product img { width:72px; height:72px; object-fit:cover; border-radius:8px; }
+    .pinfo { flex:1 }
+    .pinfo b { display:block; margin-bottom:4px }
+    .pinfo small { color:#666 }
+    .btn { background:#0b6; color:white; padding:8px 10px; border-radius:6px; cursor:pointer; border:none }
+    .main { flex:1; display:flex; flex-direction:column; }
+    .chat { flex:1; padding:18px; overflow:auto; background:linear-gradient(180deg,#f8fbff, #fff); }
+    .msg { margin-bottom:12px; display:flex; }
+    .bot { }
+    .bot .bubble { background:#eef7ee; color:#063; padding:10px 12px; border-radius:12px; max-width:70%; }
+    .user .bubble { background:#0b6; color:white; padding:10px 12px; border-radius:12px; margin-left:auto; max-width:70%; }
+    .controls { padding:12px; border-top:1px solid #eee; display:flex; gap:8px; align-items:center; }
+    .controls input { flex:1; padding:10px; border-radius:8px; border:1px solid #ddd }
+    .quick { display:flex; gap:8px; margin-top:8px; flex-wrap:wrap }
+    .chip { padding:6px 8px; border-radius:20px; background:#f1f6f5; border:1px solid #e6f0ee; cursor:pointer; font-size:13px }
+    .cart { margin-top:12px; padding-top:12px; border-top:1px dashed #eee; font-size:14px }
+    .cart .item { display:flex; justify-content:space-between; margin-bottom:6px; color:#333 }
+    .small { font-size:13px; color:#666 }
+  </style>
+</head>
+<body>
+  <div class="app" role="application" aria-label="FitBot demo">
+    <div class="sidebar" aria-hidden="false">
+      <div class="brand">FitStyle · FitBot</div>
+      <div class="small">Catálogo rápido</div>
+      <div class="catalog" id="catalog"></div>
+
+      <div class="cart" id="cart">
+        <div style="font-weight:600">Carrito</div>
+        <div id="cart-items"></div>
+        <div id="cart-total" class="small">Total: S/0.00</div>
+        <div style="margin-top:8px">
+          <button class="btn" onclick="checkout()">Ir a pagar</button>
+        </div>
+      </div>
+
+      <div style="margin-top:14px" class="small">
+        <div style="font-weight:600">Medios de pago</div>
+        <ul>
+          <li>Tarjeta (Visa, Mastercard, AmEx)</li>
+          <li>Transferencia bancaria</li>
+          <li>Yape / Plin</li>
+          <li>Pago contra entrega (Lima Metropolitana)</li>
+        </ul>
+
+        <div style="margin-top:8px; font-weight:600">Envíos</div>
+        <div class="small">
+          Lima: Express 24h (S/10) · Estándar 48h (S/6)<br>
+          Provincias: 3–5 días (S/15). Gratis sobre S/250.
+        </div>
+      </div>
+    </div>
+
+    <div class="main" role="main">
+      <div class="chat" id="chat" aria-live="polite"></div>
+
+      <div class="controls">
+        <input id="userInput" placeholder="Escribe aquí (ej: 'Quiero leggings' o usa los chips abajo)" aria-label="Mensaje">
+        <button class="btn" onclick="sendMessage()">Enviar</button>
+      </div>
+
+      <div style="padding:0 18px 18px;">
+        <div class="quick">
+          <div class="chip" onclick="quick('Ver catálogo')">Ver catálogo</div>
+          <div class="chip" onclick="quick('¿Cómo puedo pagar?')">¿Cómo puedo pagar?</div>
+          <div class="chip" onclick="quick('Envíos a Provincia')">Envíos a Provincia</div>
+          <div class="chip" onclick="quick('¿Tienen zapatillas?')">¿Tienen zapatillas?</div>
+          <div class="chip" onclick="quick('Agregar Leggings FitFlex al carrito')">Agregar Leggings</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const catalog = [
+  { id: 'fitflex', name: 'Leggings FitFlex', price: 129.90, desc: 'Leggings de compresión, ideal para gym, yoga y running.', sizes: ['S','M','L','XL'], colors:['Negro','Gris','Vino'], img:'' },
+  { id: 'topsport', name: 'Top SportAir', price: 89.90, desc: 'Top transpirable y de secado rápido con soporte medio.', sizes: ['S','M','L'], colors:['Blanco','Negro','Fucsia'], img:'' },
+  { id: 'powerrun', name: 'Zapatillas PowerRun', price: 249.90, desc: 'Zapatillas ultraligeras con amortiguación para running.', sizes: ['35','36','37','38','39','40','41','42','43'], colors:['Negro','Blanco'], img:'' },
+  { id: 'comfortpro', name: 'Sudadera ComfortPro', price: 159.90, desc: 'Sudadera oversize en algodón orgánico.', sizes: ['S','M','L','XL'], colors:['Gris','Negro','Beige'], img:'' },
+  { id: 'ecofit', name: 'Botella EcoFit', price: 69.90, desc: 'Botella de acero inoxidable 750ml, mantiene por 12h.', sizes: [], colors:['Plata'], img:'' },
+];
+
+let cart = [];
+
+function formatMoney(n){ return 'S/' + n.toFixed(2); }
+
+function renderCatalog(){
+  const el = document.getElementById('catalog');
+  el.innerHTML = '';
+  catalog.forEach(p=>{
+    const div = document.createElement('div');
+    div.className='product';
+    div.innerHTML = `
+      <img src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='100%' height='100%' fill='%23ededed'/><text x='50%' y='50%' font-size='18' dominant-baseline='middle' text-anchor='middle' fill='%23999'>${encodeURIComponent(p.name)}</text></svg>">
+      <div class="pinfo">
+        <b>${p.name}</b>
+        <small>${p.desc}</small>
+        <div style="margin-top:6px"><strong>${formatMoney(p.price)}</strong></div>
+      </div>
+      <div>
+        <button class="btn" onclick="addToCart('${p.id}')">Agregar</button>
+        <div style="margin-top:6px" class="small"><a href="#" onclick="showDetails('${p.id}');return false;">Detalles</a></div>
+      </div>
+    `;
+    el.appendChild(div);
+  });
+}
+
+function showBotMessage(txt){
+  const chat = document.getElementById('chat');
+  const m = document.createElement('div');
+  m.className='msg bot';
+  m.innerHTML = `<div class="bubble">${txt}</div>`;
+  chat.appendChild(m);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function showUserMessage(txt){
+  const chat = document.getElementById('chat');
+  const m = document.createElement('div');
+  m.className='msg user';
+  m.innerHTML = `<div class="bubble">${txt}</div>`;
+  chat.appendChild(m);
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function addToCart(id){
+  const p = catalog.find(x=>x.id===id);
+  if(!p) return;
+  const existing = cart.find(i=>i.id===id);
+  if(existing) existing.qty++;
+  else cart.push({ id:p.id, name:p.name, price:p.price, qty:1 });
+  renderCart();
+  showBotMessage(`He agregado **${p.name}** a tu carrito. Total: ${formatMoney(cartTotal())}`);
+}
+
+function renderCart(){
+  const el = document.getElementById('cart-items');
+  el.innerHTML = '';
+  cart.forEach(item=>{
+    const d = document.createElement('div');
+    d.className='item';
+    d.innerHTML = `<div>${item.name} x${item.qty}</div><div>${formatMoney(item.price*item.qty)}</div>`;
+    el.appendChild(d);
+  });
+  document.getElementById('cart-total').innerText = 'Total: ' + formatMoney(cartTotal());
+}
+
+function cartTotal(){ return cart.reduce((s,i)=>s + i.price * i.qty, 0); }
+
+function showDetails(id){
+  const p = catalog.find(x=>x.id===id);
+  if(!p) return;
+  let txt = `<strong>${p.name}</strong><br>${p.desc}<br>`;
+  if(p.sizes.length) txt += `Tallas: ${p.sizes.join(', ')}<br>`;
+  txt += `Precio: ${formatMoney(p.price)}<br>`;
+  txt += `<br><button class="btn" onclick="addToCart('${p.id}')">Agregar al carrito</button>`;
+  showBotMessage(txt);
+}
+
+function checkout(){
+  if(cart.length===0){ showBotMessage('Tu carrito está vacío. Agrega productos primero 😊'); return; }
+  let txt = `Resumen de tu pedido:<br>`;
+  cart.forEach(i=> txt += `${i.name} x${i.qty} — ${formatMoney(i.price*i.qty)}<br>`);
+  txt += `<br><strong>Total: ${formatMoney(cartTotal())}</strong><br><br>`;
+  txt += `Medios de pago disponibles: Tarjeta (Visa/Mastercard/AmEx), Transferencia bancaria, Yape/Plin, Pago contra entrega (solo Lima).<br>`;
+  txt += `¿Deseas simular pago con Yape o generar orden de pago? Responde: "Pagar con Yape" o "Pagar con tarjeta".`;
+  showBotMessage(txt);
+}
+
+function handleUserInput(text){
+  text = text.toLowerCase().trim();
+  if(text.length===0) return;
+  if(text.includes('catalog') || text.includes('catálogo') || text.includes('ver catálogo')) {
+    renderCatalog();
+    showBotMessage('Aquí tienes nuestro catálogo. Puedes presionar "Agregar" en cualquier producto o decir "Agregar [nombre producto]".');
+    return;
+  }
+  if(text.includes('leggings') || text.includes('fitflex')) { showBotMessage('Leggings FitFlex — S/129.90. ¿Quieres que lo agregue a tu carrito? (responde "sí" o "agregar leggings")'); return; }
+  if(text.includes('zapatill') || text.includes('powerrun')) { showBotMessage('Zapatillas PowerRun — S/249.90. Tallas 35–43. ¿Quieres ver detalles o agregarlas al carrito?'); return; }
+  if(text.includes('pagar') || text.includes('cómo puedo pagar') || text.includes('medios de pago')) {
+    showBotMessage('Aceptamos tarjeta (Visa, Mastercard, AmEx), transferencia bancaria, Yape / Plin y pago contra entrega (solo Lima Metropolitana). ¿Con cuál prefieres pagar?');
+    return;
+  }
+  if(text.includes('envío') || text.includes('envios') || text.includes('provincia') || text.includes('cusco')) {
+    showBotMessage('Envíos: Lima — Express 24h (S/10) ó Estándar 48h (S/6). Provincias: 3–5 días (S/15). Envío gratis por compras mayores a S/250.');
+    return;
+  }
+  if(text.includes('agregar') || text.startsWith('añadir')) {
+    // try to find product name
+    const found = catalog.find(p => text.includes(p.name.toLowerCase()) || text.includes(p.id));
+    if(found){ addToCart(found.id); return; }
+  }
+  if(text.includes('sí') || text==='si' || text.includes('si,') || text.includes('sí,') ){
+    // if last bot message suggested adding leggings
+    // simple heuristic: add leggings by default
+    addToCart('fitflex'); return;
+  }
+  if(text.includes('pagar con yape') || text.includes('yape')) {
+    showBotMessage('Perfecto — Simulación de pago con Yape generada. Envía S/' + cartTotal().toFixed(2) + ' al número: 999-XXX-XXX (demo). Una vez realizado, responde "Pago realizado".');
+    return;
+  }
+  if(text.includes('pagar con tarjeta') || text.includes('tarjeta')) {
+    showBotMessage('Te redirigiré a la pasarela de pago (simulada). Introduce datos de tarjeta en producción. Para este demo, considera el pago aprobado automáticamente. Responde "Pago realizado" para finalizar.');
+    return;
+  }
+  if(text.includes('pago realizado') || text.includes('pago hecho') || text.includes('pagado')) {
+    showBotMessage('¡Pago recibido! 🎉 Tu pedido ha sido confirmado. Te enviaré el número de seguimiento cuando salga el paquete. ¿Deseas el resumen de la orden?');
+    return;
+  }
+  if(text.includes('resumen') || text.includes('orden') || text.includes('pedido')) { checkout(); return; }
+
+  // fallback: friendly guide
+  showBotMessage('Lo siento, aún no te entiendo perfectamente. Prueba: "Ver catálogo", "Agregar Leggings FitFlex", "¿Cómo puedo pagar?" o "Envíos a provincia".');
+}
+
+function sendMessage(){
+  const input = document.getElementById('userInput');
+  const text = input.value.trim();
+  if(!text) return;
+  showUserMessage(text);
+  input.value='';
+  setTimeout(()=> handleUserInput(text), 350);
+}
+
+function quick(t){ document.getElementById('userInput').value = t; sendMessage(); }
+
+renderCatalog();
+showBotMessage('¡Hola! 👋 Soy FitBot, tu asistente de FitStyle. Puedo mostrarte productos, precios, medios de pago y envíos. Escribe o usa los chips abajo para empezar.');
+</script>
+</body>
+</html>
